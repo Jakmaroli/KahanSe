@@ -21,6 +21,7 @@ val OrangeTt  = Color(0xFFFBE8DD)
 val Blue      = Color(0xFF1D4ED8)   // you gave
 val BlueDk    = Color(0xFF1E3A8A)
 val BlueTt    = Color(0xFFE3EAFB)
+val BlueOnDark = Color(0xFF7AA2FF)  // blue text on Dark
 
 val Teal      = Color(0xFF0F766E)
 val Dark      = Color(0xFF0E1013)   // notification / status shade

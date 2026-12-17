@@ -25,6 +25,7 @@ private fun family(name: String) = FontFamily(
 val PlexSans = family("IBM Plex Sans")
 val PlexCond = family("IBM Plex Sans Condensed")
 val PlexMono = family("IBM Plex Mono")
+val PlexDeva = family("IBM Plex Sans Devanagari")
 
 val KahanSeTypography = Typography(
     displaySmall = TextStyle(
