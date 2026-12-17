@@ -12,34 +12,36 @@ data class ParsedSender(
     val raw: String,
     val brand: String?,
     val type: SenderType,
-    val isPhoneNumber: Boolean
+    val isPhoneNumber: Boolean = false,
+    val isShortcode: Boolean = false
 )
 
 object SenderHeader {
 
     fun parse(rawInput: String): ParsedSender {
         val raw = rawInput.trim().uppercase()
+        val digitsOnly = raw.all { it.isDigit() || it == '+' || it == ' ' }
 
-        if (isPhoneNumber(raw)) {
-            return ParsedSender(raw, null, SenderType.UNKNOWN, true)
+        if (digitsOnly) {
+            val d = raw.filter { it.isDigit() }.removePrefix("91")
+            return if (d.length == 10) {
+                ParsedSender(raw, null, SenderType.UNKNOWN, isPhoneNumber = true)
+            } else {
+                ParsedSender(raw, null, SenderType.UNKNOWN, isShortcode = true)
+            }
         }
 
         val parts = raw.split("-").filter { it.isNotBlank() }
+        val brandPart = if (parts.size >= 2) parts[1] else parts.getOrNull(0)
+        val type = if (parts.size >= 3) typeFrom(parts[2]) else SenderType.UNKNOWN
+        val numericBrand = brandPart?.all { it.isDigit() } == true
 
-        return when (parts.size) {
-            // JD-HDFCBK-S  →  circle, brand, type
-            3 -> ParsedSender(raw, parts[1], typeFrom(parts[2]), false)
-            // JD-HDFCBK  →  circle, brand, no suffix
-            2 -> ParsedSender(raw, parts[1], SenderType.UNKNOWN, false)
-            // HDFCBK  →  brand only
-            1 -> ParsedSender(raw, parts[0], SenderType.UNKNOWN, false)
-            else -> ParsedSender(raw, null, SenderType.UNKNOWN, false)
-        }
-    }
-
-    private fun isPhoneNumber(raw: String): Boolean {
-        val digits = raw.removePrefix("+").filter { it.isDigit() }
-        return digits.length >= 10 && raw.all { it.isDigit() || it == '+' || it == ' ' }
+        return ParsedSender(
+            raw = raw,
+            brand = if (numericBrand) null else brandPart,
+            type = type,
+            isShortcode = numericBrand
+        )
     }
 
     private fun typeFrom(suffix: String): SenderType = when (suffix) {
