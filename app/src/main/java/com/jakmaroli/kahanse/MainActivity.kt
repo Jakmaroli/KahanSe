@@ -1,32 +1,49 @@
 package com.jakmaroli.kahanse
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.jakmaroli.kahanse.data.KahanSeDatabase
 import com.jakmaroli.kahanse.data.SmsReader
-import com.jakmaroli.kahanse.ui.PassportScreen
+import com.jakmaroli.kahanse.ui.FirstRunScreen
+import com.jakmaroli.kahanse.ui.KahanSeApp
+import com.jakmaroli.kahanse.ui.companiesFrom
+import com.jakmaroli.kahanse.ui.components.AppMark
+import com.jakmaroli.kahanse.ui.components.BigAction
+import com.jakmaroli.kahanse.ui.theme.Ink
+import com.jakmaroli.kahanse.ui.theme.Ink3
 import com.jakmaroli.kahanse.ui.theme.KahanSeTheme
+import com.jakmaroli.kahanse.ui.theme.Paper
+import com.jakmaroli.kahanse.ui.theme.PlexCond
+import com.jakmaroli.kahanse.ui.theme.PlexSans
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,33 +53,83 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             KahanSeTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Column(Modifier.padding(innerPadding)) {
-                        SmsGate()
-                    }
+                Box(Modifier.fillMaxSize().background(Paper)) {
+                    SmsGate()
                 }
             }
         }
     }
 }
 
+private const val PREFS = "kahanse"
+private const val FIRST_RUN_DONE = "first_run_done"
+private const val MONTH_MS = 30L * 24 * 60 * 60 * 1000
+
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun SmsGate() {
     val perm = rememberPermissionState(android.Manifest.permission.READ_SMS)
     if (perm.status.isGranted) {
-        val context = LocalContext.current
-        var ready by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) { SmsReader.readAndPersist(context.applicationContext) }
-            ready = true
-        }
-        if (ready) PassportScreen() else Text("Reading your inbox…", Modifier.padding(24.dp))
+        Home()
     } else {
-        Column(Modifier.padding(24.dp)) {
-            Text("KahanSe reads your SMS inbox on your phone to find which companies have your number. Nothing is uploaded.")
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = { perm.launchPermissionRequest() }) { Text("Allow") }
+        Onboarding(onAllow = { perm.launchPermissionRequest() })
+    }
+}
+
+@Composable
+private fun Home() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val dao = remember { KahanSeDatabase.get(context).senderDao() }
+    val rows by dao.observeAll().collectAsState(initial = emptyList())
+    val companies = remember(rows) { companiesFrom(rows) }
+    var imported by remember { mutableStateOf(false) }
+    var firstRunDone by remember { mutableStateOf(prefs.getBoolean(FIRST_RUN_DONE, false)) }
+
+    // Read the inbox once per launch; the passport updates from Room as rows land.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { SmsReader.readAndPersist(context.applicationContext) }
+        imported = true
+    }
+
+    when {
+        firstRunDone -> KahanSeApp(companies)
+        !imported -> Reading()
+        else -> {
+            val oldest = rows.minOfOrNull { it.firstSeen } ?: System.currentTimeMillis()
+            val months = ((System.currentTimeMillis() - oldest) / MONTH_MS).toInt().coerceAtLeast(1)
+            FirstRunScreen(companies, months, onDone = {
+                prefs.edit().putBoolean(FIRST_RUN_DONE, true).apply()
+                firstRunDone = true
+            })
         }
+    }
+}
+
+@Composable
+private fun Reading() {
+    Box(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text("Reading your inbox…", color = Ink3, fontFamily = PlexSans, fontSize = 17.sp)
+    }
+}
+
+/** SMS permission (Task 4), in the V3 colours: what KahanSe reads and what stays on the phone. */
+@Composable
+private fun Onboarding(onAllow: () -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp)) {
+        AppMark()
+        Spacer(Modifier.height(40.dp))
+        Text("कहाँ से?", color = Ink3, fontFamily = com.jakmaroli.kahanse.ui.theme.PlexDeva, fontSize = 20.sp)
+        Text(
+            "Find out which companies have your number.",
+            color = Ink, fontFamily = PlexCond, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 44.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "KahanSe reads the sender names in your SMS inbox, on this phone, to see which companies have texted you. Nothing is uploaded.",
+            color = Ink3, fontFamily = PlexSans, fontSize = 17.sp, lineHeight = 25.sp
+        )
+        Spacer(Modifier.weight(1f))
+        BigAction("Allow SMS access", onAllow)
     }
 }
