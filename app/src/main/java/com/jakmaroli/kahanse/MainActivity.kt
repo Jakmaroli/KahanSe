@@ -1,6 +1,7 @@
 package com.jakmaroli.kahanse
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,16 +53,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    // Bumped each time the Quick Settings tile asks to log, so repeated taps re-open the sheet.
+    private val logRequest = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (intent?.getStringExtra(EXTRA_ACTION) == ACTION_LOG_STAMP) logRequest.intValue++
         setContent {
             KahanSeTheme {
                 Box(Modifier.fillMaxSize().background(Paper)) {
-                    SmsGate()
+                    SmsGate(logRequest.intValue)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra(EXTRA_ACTION) == ACTION_LOG_STAMP) logRequest.intValue++
+    }
+
+    companion object {
+        const val EXTRA_ACTION = "com.jakmaroli.kahanse.ACTION"
+        const val ACTION_LOG_STAMP = "log_stamp"
     }
 }
 
@@ -70,17 +88,17 @@ private const val MONTH_MS = 30L * 24 * 60 * 60 * 1000
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun SmsGate() {
+fun SmsGate(logRequest: Int = 0) {
     val perm = rememberPermissionState(android.Manifest.permission.READ_SMS)
     if (perm.status.isGranted) {
-        Home()
+        Home(logRequest)
     } else {
         Onboarding(onAllow = { perm.launchPermissionRequest() })
     }
 }
 
 @Composable
-private fun Home() {
+private fun Home(logRequest: Int = 0) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -107,7 +125,7 @@ private fun Home() {
     }
 
     when {
-        firstRunDone -> KahanSeApp(companies, onLogStamp = logStamp)
+        firstRunDone -> KahanSeApp(companies, onLogStamp = logStamp, logRequest = logRequest)
         !imported -> Reading()
         else -> {
             val oldest = rows.minOfOrNull { it.firstSeen } ?: System.currentTimeMillis()

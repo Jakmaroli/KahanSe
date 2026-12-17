@@ -8,6 +8,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,12 +44,19 @@ private val topTabs = listOf(
  * matched brand then turns blue on the passport.
  */
 @Composable
-fun KahanSeApp(companies: List<Company>, onLogStamp: (String, String?) -> Unit = { _, _ -> }) {
+fun KahanSeApp(
+    companies: List<Company>,
+    onLogStamp: (String, String?) -> Unit = { _, _ -> },
+    logRequest: Int = 0
+) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var reportFor by rememberSaveable { mutableStateOf<String?>(null) }
     var logging by rememberSaveable { mutableStateOf(false) }
+
+    // The Quick Settings tile bumps logRequest; open the log sheet when it changes.
+    LaunchedEffect(logRequest) { if (logRequest > 0) logging = true }
 
     Scaffold(
         containerColor = Paper,
