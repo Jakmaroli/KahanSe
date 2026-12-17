@@ -18,7 +18,7 @@ private val KahanSeColors = lightColorScheme(
 fun KahanSeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = KahanSeColors,
-        typography = Typography,
+        typography = KahanSeTypography,
         content = content
     )
 }
