@@ -34,11 +34,20 @@ import com.jakmaroli.kahanse.ui.theme.PlexSans
 
 /** Every stamp in one list, with filters (SPEC-ui §4, Task 8). */
 @Composable
-fun AllStampsScreen(companies: List<Company>, onBack: () -> Unit) {
+fun AllStampsScreen(companies: List<Company>, onBack: () -> Unit, onAddStamp: () -> Unit = {}) {
     var filter by rememberSaveable { mutableStateOf<StampStyle?>(null) }
     val shown = companies.filter { filter == null || it.style == filter }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Every stamp", onBack)
+        TopBar("Every stamp", onBack) {
+            Text(
+                "+ I gave my number",
+                color = com.jakmaroli.kahanse.ui.theme.Blue,
+                fontFamily = PlexSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable(onClick = onAddStamp).padding(8.dp)
+            )
+        }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf<Pair<StampStyle?, String>>(null to "All", StampStyle.NeverGiven to "Never given", StampStyle.Unknown to "Unknown").forEach { (f, label) ->
                 val on = f == filter

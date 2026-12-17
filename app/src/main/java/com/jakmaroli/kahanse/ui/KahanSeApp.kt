@@ -37,13 +37,18 @@ private val topTabs = listOf(
     TopTab("reports", "Reports", KsIcons.Flag)
 )
 
-/** The app after first run: three tabs (Passport, Calls, Reports) and the screens they open. */
+/**
+ * The app after first run: three tabs (Passport, Calls, Reports) and the screens they open.
+ * [onLogStamp] persists a disclosure (place, matched brand or null) to the Stamp table; the
+ * matched brand then turns blue on the passport.
+ */
 @Composable
-fun KahanSeApp(companies: List<Company>) {
+fun KahanSeApp(companies: List<Company>, onLogStamp: (String, String?) -> Unit = { _, _ -> }) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var reportFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var logging by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Paper,
@@ -75,13 +80,18 @@ fun KahanSeApp(companies: List<Company>) {
     ) { padding ->
         NavHost(nav, startDestination = "passport", modifier = Modifier.padding(padding)) {
             composable("passport") {
-                PassportScreen(companies, onSeeAll = { nav.navigate("all") }, onOpenCase = { nav.navigate("case/$it") })
+                PassportScreen(
+                    companies,
+                    onSeeAll = { nav.navigate("all") },
+                    onOpenCase = { nav.navigate("case/$it") },
+                    onAddStamp = { logging = true }
+                )
             }
             composable("calls") {
                 CallsScreen(onOpenCase = { nav.navigate("case/$it") }, onTag = { nav.navigate("tag") })
             }
             composable("reports") { ReportsScreen(onOpen = { nav.navigate("journey/$it") }) }
-            composable("all") { AllStampsScreen(companies, onBack = { nav.popBackStack() }) }
+            composable("all") { AllStampsScreen(companies, onBack = { nav.popBackStack() }, onAddStamp = { logging = true }) }
             composable("tag") {
                 TagScreen(
                     onClose = { nav.popBackStack() },
@@ -95,5 +105,12 @@ fun KahanSeApp(companies: List<Company>) {
             composable("journey/{id}") { JourneyScreen(onBack = { nav.popBackStack() }) }
         }
         reportFor?.let { id -> ReportSheet(id, onDismiss = { reportFor = null }) }
+        if (logging) {
+            LogStampSheet(
+                companies = companies,
+                onDismiss = { logging = false },
+                onSave = { place, brand -> onLogStamp(place, brand); logging = false }
+            )
+        }
     }
 }

@@ -68,6 +68,7 @@ fun PassportScreen(
     companies: List<Company>,
     onSeeAll: () -> Unit,
     onOpenCase: (String) -> Unit,
+    onAddStamp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val counts = countsOf(companies)
@@ -94,6 +95,14 @@ fun PassportScreen(
             LegendKey("${counts.gave} you gave", Blue, null)
             LegendKey("${counts.neverGiven} never given", Orange, PathEffect.dashPathEffect(floatArrayOf(10f, 7f)))
             LegendKey("${counts.unknown} unknown", Mute, PathEffect.dashPathEffect(floatArrayOf(2f, 6f)))
+        }
+
+        Box(
+            Modifier.padding(top = 14.dp).height(44.dp).border(1.dp, Blue, CircleShape)
+                .clickable(role = Role.Button, onClick = onAddStamp).padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("+  I gave my number", color = Blue, fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         }
 
         if (companies.isEmpty()) {
