@@ -1,6 +1,6 @@
 [versions]
-ksp = "2.0.21-1.0.28"
-room = "2.6.1"
+ksp = "2.2.10-2.0.2"
+room = "2.8.5"
 navigationCompose = "2.8.5"
 datastore = "1.1.1"
 agp = "9.5.3"
