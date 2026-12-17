@@ -37,8 +37,8 @@ class MainActivity : ComponentActivity() {
                         SmsGate {
                             lifecycleScope.launch(Dispatchers.IO) {
                                 val senders = SmsReader.readSenders(applicationContext)
-                                Log.d("KahanSe", "Distinct senders: ${senders.size}")
-                                senders.forEach { Log.d("KahanSe", it.toString()) }
+                                Log.e("KahanSe", "Distinct senders: ${senders.size}")
+                                senders.forEach { Log.e("KahanSe", it.toString()) }
                             }
                         }
                     }
@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
 fun SmsGate(onGranted: () -> Unit) {
     val perm = rememberPermissionState(android.Manifest.permission.READ_SMS)
     if (perm.status.isGranted) {
-        LaunchedEffect(Unit) { onGranted() }
+        LaunchedEffect(Unit) {
+            Log.e("KahanSe", "gate: granted branch, calling onGranted")
+            onGranted()
+        }
         Text("Reading your inbox…")
     } else {
         Column(Modifier.padding(24.dp)) {
