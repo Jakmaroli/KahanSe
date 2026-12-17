@@ -11,6 +11,9 @@ interface StampDao {
     @Insert
     suspend fun insert(stamp: StampEntity): Long
 
+    @Insert
+    suspend fun insertAll(stamps: List<StampEntity>)
+
     @Query("SELECT * FROM stamps ORDER BY givenAt DESC")
     fun observeAll(): Flow<List<StampEntity>>
 
@@ -20,4 +23,11 @@ interface StampDao {
 
     @Query("DELETE FROM stamps")
     suspend fun clear()
+
+    /** Remove only seeded demo rows, leaving the user's real tile/app logs. */
+    @Query("DELETE FROM stamps WHERE source = 'demo'")
+    suspend fun clearDemo()
+
+    @Query("SELECT COUNT(*) FROM stamps WHERE source = 'demo'")
+    suspend fun demoCount(): Int
 }
