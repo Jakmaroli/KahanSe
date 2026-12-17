@@ -20,8 +20,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jakmaroli.kahanse.ui.StampStyle
@@ -66,6 +68,11 @@ fun Stamp(
     filled: Boolean = false
 ) {
     val color = style.color()
+    // A stamp is a fixed-size mark, so its text is locked to dp: the user's font-size setting
+    // must not scale it past the border (that clipped "SINCE 20 NOV" down to "SINCE 20").
+    val density = LocalDensity.current
+    val labelSize = with(density) { size.label.dp.toSp() }
+    val nameSize = with(density) { size.name_.dp.toSp() }
     Box(
         modifier
             .size(size.width, size.height)
@@ -94,23 +101,23 @@ fun Stamp(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(label.uppercase(), style = monoStyle(size.label, color), maxLines = 1)
+            Text(label.uppercase(), style = monoStyle(labelSize, color), maxLines = 1, softWrap = false)
             Text(
                 company.uppercase(),
                 style = TextStyle(
                     fontFamily = PlexCond, fontWeight = FontWeight.Bold,
-                    fontSize = size.name_.sp, lineHeight = (size.name_ + 2).sp,
+                    fontSize = nameSize, lineHeight = nameSize * 1.12f,
                     color = color, textAlign = TextAlign.Center
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(date.uppercase(), style = monoStyle(size.label, color), maxLines = 1)
+            Text(date.uppercase(), style = monoStyle(labelSize, color), maxLines = 1, softWrap = false)
         }
     }
 }
 
-private fun monoStyle(px: Int, color: Color) = TextStyle(
+private fun monoStyle(size: TextUnit, color: Color) = TextStyle(
     fontFamily = PlexMono, fontWeight = FontWeight.SemiBold,
-    fontSize = px.sp, letterSpacing = 1.4.sp, color = color
+    fontSize = size, letterSpacing = 0.8.sp, color = color
 )
