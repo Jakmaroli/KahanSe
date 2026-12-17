@@ -36,20 +36,23 @@ object DemoData {
      *  - [LEAKY] recurs as the nearest candidate for several brands — one shop feeding many.
      * Dated relative to each brand's first ad (which spans the real inbox), so dates land across
      * November and December. Deterministic from the brand name, so re-seeding is stable.
+     *
+     * A stamp records a PLACE, not a company, so seeded rows carry brand = null: they can never
+     * be mistaken for "you gave this company your number" (observeStampedBrands ignores them and
+     * the company keeps its colour), while still counting as leak-guess candidates by date alone.
+     * Never-given brands are seeded first, because they are the ones a leak guess explains.
      */
     fun seedStamps(companies: List<Company>, max: Int = 10): List<StampEntity> {
-        val eligible = companies.asSequence()
-            .filter { it.style == StampStyle.NeverGiven || it.style == StampStyle.Unknown }
-            .sortedByDescending { it.firstSeen }
-            .take(max)
-            .toList()
+        val neverGiven = companies.filter { it.style == StampStyle.NeverGiven }.sortedByDescending { it.firstSeen }
+        val unknown = companies.filter { it.style == StampStyle.Unknown }.sortedByDescending { it.firstSeen }
+        val eligible = (neverGiven + unknown).take(max)
 
         val out = mutableListOf<StampEntity>()
         eligible.forEachIndexed { i, c ->
             val h = kotlin.math.abs(c.brand.hashCode())
             fun stamp(place: String, daysBefore: Long) = StampEntity(
                 place = place,
-                brand = c.brand,
+                brand = null,
                 givenAt = c.firstSeen - daysBefore * DAY_MS,
                 source = "demo"
             )
