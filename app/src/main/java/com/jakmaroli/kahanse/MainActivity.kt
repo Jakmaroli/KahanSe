@@ -36,11 +36,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.padding(innerPadding)) {
                         SmsGate {
                             lifecycleScope.launch(Dispatchers.IO) {
-                                val senders = SmsReader.readSenders(applicationContext)
-                                Log.e("KahanSe", "Distinct senders: ${senders.size}")
-                                senders.forEach { parsed ->
-                                    Log.e("KahanSe", "${parsed.brand ?: "—"} · ${parsed.type}")
-                                }
+                                SmsReader.readAndPersist(applicationContext)
                             }
                         }
                     }
