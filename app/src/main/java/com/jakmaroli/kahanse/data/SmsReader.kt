@@ -21,7 +21,7 @@ object SmsReader {
                 val addrCol = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val dateCol = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
                 while (cursor.moveToNext()) {
-                    val address = cursor.getString(addrCol)?.takeIf { it.isNotBlank() } ?: continue
+                    val address = cursor.getString(addrCol)?.trim()?.uppercase()?.takeIf { it.isNotBlank() } ?: continue
                     val date = cursor.getLong(dateCol)
                     val agg = aggregates.getOrPut(address) { Aggregate(date, date, 0) }
                     agg.count++
