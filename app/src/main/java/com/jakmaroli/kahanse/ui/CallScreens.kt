@@ -69,6 +69,7 @@ import com.jakmaroli.kahanse.ui.theme.Line2
 import com.jakmaroli.kahanse.ui.theme.Mute
 import com.jakmaroli.kahanse.ui.theme.Orange
 import com.jakmaroli.kahanse.ui.theme.OrangeDk
+import com.jakmaroli.kahanse.ui.theme.OrangeTt
 import com.jakmaroli.kahanse.ui.theme.Paper
 import com.jakmaroli.kahanse.ui.theme.PlexCond
 import com.jakmaroli.kahanse.ui.theme.PlexDeva
@@ -190,7 +191,12 @@ private class CaseCopy(val hindi: Boolean, c: SampleCase) {
 
 /** Case (Task 12): the answer card, how it happened, the honest note, co-reporters, Report. */
 @Composable
-fun CaseScreen(caseId: String, onBack: () -> Unit, onReport: () -> Unit) {
+fun CaseScreen(
+    caseId: String,
+    onBack: () -> Unit,
+    onReport: () -> Unit,
+    leakGuess: com.jakmaroli.kahanse.linker.LeakGuess? = null
+) {
     val c = Samples.case(caseId)
     var hindi by rememberSaveable { mutableStateOf(false) }
     val t = CaseCopy(hindi, c)
@@ -218,6 +224,9 @@ fun CaseScreen(caseId: String, onBack: () -> Unit, onReport: () -> Unit) {
                     }
                 }
             }
+            if (leakGuess != null) {
+                LeakGuessCard(leakGuess, hindi, t.font, Modifier.padding(top = 16.dp))
+            }
             Text(t.how, color = Ink, fontFamily = t.font, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             CaseTimeline(c.timeline)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,6 +240,42 @@ fun CaseScreen(caseId: String, onBack: () -> Unit, onReport: () -> Unit) {
             BigAction(t.report, onReport)
             TextButton(onClick = onBack) { Text(t.notSpam, color = Ink, fontFamily = t.font, fontSize = 16.sp) }
         }
+    }
+}
+
+/** Beat 4: the real computed leak guess. Worded "most likely", never as fact (SPEC-linker §6). */
+@Composable
+private fun LeakGuessCard(
+    guess: com.jakmaroli.kahanse.linker.LeakGuess,
+    hindi: Boolean,
+    font: androidx.compose.ui.text.font.FontFamily,
+    modifier: Modifier = Modifier
+) {
+    val date = shortDate(guess.givenAt, withYear = true)
+    Column(
+        modifier.fillMaxWidth()
+            .background(OrangeTt, androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .padding(16.dp)
+    ) {
+        Text(
+            if (hindi) "सबसे संभावित स्रोत" else "MOST LIKELY LEAKED BY",
+            color = OrangeDk, fontFamily = if (hindi) PlexDeva else PlexMono, fontWeight = FontWeight.SemiBold,
+            fontSize = if (hindi) 15.sp else 12.sp, letterSpacing = if (hindi) 0.sp else 1.4.sp
+        )
+        Text(
+            guess.place,
+            color = Ink, fontFamily = PlexCond, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Text(
+            if (hindi) "आपने यहाँ $date को नंबर दिया, पहले विज्ञापन से ${guess.daysBefore} दिन पहले।"
+            else "You gave your number here on $date, ${guess.daysBefore} ${if (guess.daysBefore == 1L) "day" else "days"} before the first ad.",
+            color = Ink2, fontFamily = font, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp)
+        )
+        Text(
+            if (hindi) "यह सबसे संभावित अनुमान है, तथ्य नहीं।" else "This is the most likely source, not proof.",
+            color = Ink3, fontFamily = font, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
+        )
     }
 }
 

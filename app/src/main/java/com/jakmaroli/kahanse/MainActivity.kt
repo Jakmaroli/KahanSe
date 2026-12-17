@@ -33,11 +33,14 @@ import androidx.compose.ui.unit.sp
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.jakmaroli.kahanse.data.DemoData
 import com.jakmaroli.kahanse.data.KahanSeDatabase
 import com.jakmaroli.kahanse.data.SmsReader
 import com.jakmaroli.kahanse.data.StampEntity
+import com.jakmaroli.kahanse.linker.leakGuesses
 import com.jakmaroli.kahanse.ui.FirstRunScreen
 import com.jakmaroli.kahanse.ui.KahanSeApp
+import com.jakmaroli.kahanse.ui.StampStyle
 import com.jakmaroli.kahanse.ui.companiesFrom
 import com.jakmaroli.kahanse.ui.components.AppMark
 import com.jakmaroli.kahanse.ui.components.BigAction
@@ -84,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
 private const val PREFS = "kahanse"
 private const val FIRST_RUN_DONE = "first_run_done"
+private const val DEMO_DATA_ON = "demo_data_on"
 private const val MONTH_MS = 30L * 24 * 60 * 60 * 1000
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -105,16 +109,33 @@ private fun Home(logRequest: Int = 0) {
     val db = remember { KahanSeDatabase.get(context) }
     val rows by db.senderDao().observeAll().collectAsState(initial = emptyList())
     val stampedBrands by db.stampDao().observeStampedBrands().collectAsState(initial = emptyList())
+    val stamps by db.stampDao().observeAll().collectAsState(initial = emptyList())
     // A logged stamp (its brand) is the only thing that turns a company blue.
     val companies = remember(rows, stampedBrands) { companiesFrom(rows, stampedBrands.toSet()) }
     var imported by remember { mutableStateOf(false) }
     var firstRunDone by remember { mutableStateOf(prefs.getBoolean(FIRST_RUN_DONE, false)) }
+    var demoOn by remember { mutableStateOf(prefs.getBoolean(DEMO_DATA_ON, false)) }
+
+    // The leak guess: for each never-given brand, the logged disclosure most likely behind its ads.
+    val guesses = remember(companies, stamps) {
+        leakGuesses(
+            companies.filter { it.style == StampStyle.NeverGiven }.map { it.brand to it.firstSeen },
+            stamps
+        )
+    }
 
     val logStamp: (String, String?) -> Unit = { place, brand ->
         scope.launch(Dispatchers.IO) {
             db.stampDao().insert(
                 StampEntity(place = place, brand = brand, givenAt = System.currentTimeMillis(), source = "tile")
             )
+        }
+    }
+    val toggleDemo: (Boolean) -> Unit = { on ->
+        demoOn = on
+        prefs.edit().putBoolean(DEMO_DATA_ON, on).apply()
+        scope.launch(Dispatchers.IO) {
+            if (on) db.stampDao().insertAll(DemoData.seedStamps(companies)) else db.stampDao().clearDemo()
         }
     }
 
@@ -125,7 +146,14 @@ private fun Home(logRequest: Int = 0) {
     }
 
     when {
-        firstRunDone -> KahanSeApp(companies, onLogStamp = logStamp, logRequest = logRequest)
+        firstRunDone -> KahanSeApp(
+            companies,
+            onLogStamp = logStamp,
+            logRequest = logRequest,
+            leakGuesses = guesses,
+            demoOn = demoOn,
+            onToggleDemo = toggleDemo
+        )
         !imported -> Reading()
         else -> {
             val oldest = rows.minOfOrNull { it.firstSeen } ?: System.currentTimeMillis()

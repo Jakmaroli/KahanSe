@@ -69,6 +69,8 @@ fun PassportScreen(
     onSeeAll: () -> Unit,
     onOpenCase: (String) -> Unit,
     onAddStamp: () -> Unit = {},
+    demoOn: Boolean = false,
+    onToggleDemo: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val counts = countsOf(companies)
@@ -84,7 +86,26 @@ fun PassportScreen(
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        AppMark(modifier = Modifier.padding(top = 12.dp, bottom = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppMark(modifier = Modifier.weight(1f))
+            Row(
+                Modifier.clickable(role = Role.Switch) { onToggleDemo(!demoOn) }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Demo data", color = Ink3, fontFamily = PlexSans, fontSize = 13.sp)
+                Box(
+                    Modifier.size(width = 40.dp, height = 24.dp)
+                        .background(if (demoOn) Blue else Line2, CircleShape), contentAlignment = Alignment.CenterStart
+                ) {
+                    Box(
+                        Modifier.padding(horizontal = 3.dp).size(18.dp)
+                            .background(Card, CircleShape)
+                            .offset(x = if (demoOn) 16.dp else 0.dp)
+                    )
+                }
+            }
+        }
         Text("YOUR NUMBER'S PASSPORT", color = Mute, fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 2.sp)
         Text(
             "${counts.total} ${if (counts.total == 1) "stamp" else "stamps"} on your number",
