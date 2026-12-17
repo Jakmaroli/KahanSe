@@ -14,18 +14,23 @@ data class Company(
     val latestHeader: String,
     val types: List<SenderType>,
     val firstSeen: Long,
-    val lastSeen: Long
-) {
+    val lastSeen: Long,
     /**
-     * Stand-in until OTP detection (Task 2): a service, transactional or government header
-     * means the company sent you an OTP, bill or receipt, so you gave it your number.
+     * True only when the user logged a disclosure for this brand in the Stamp table
+     * (the tile at a counter, or a detected OTP). Never inferred from the header type:
+     * blue means "I gave this", not "this company texted me". Empty until the Stamp
+     * table exists, so nothing is blue yet — an honest empty state.
      */
-    val hasStamp: Boolean get() = types.any { it == SenderType.SERVICE || it == SenderType.TRANSACTIONAL || it == SenderType.GOVERNMENT }
+    val hasStamp: Boolean = false
+) {
     val style: StampStyle get() = styleForBrand(hasStamp, types)
 }
 
-/** Rows come newest-first; one Company per brand, newest first. */
-fun companiesFrom(rows: List<SenderEntity>): List<Company> =
+/**
+ * Rows come newest-first; one Company per brand, newest first.
+ * [stampedBrands] are the brands the user has a real logged stamp for; those alone turn blue.
+ */
+fun companiesFrom(rows: List<SenderEntity>, stampedBrands: Set<String> = emptySet()): List<Company> =
     rows.filter { it.brand != null }
         .groupBy { it.brand!! }
         .map { (brand, group) ->
@@ -34,7 +39,8 @@ fun companiesFrom(rows: List<SenderEntity>): List<Company> =
                 latestHeader = group.maxBy { it.lastSeen }.raw,
                 types = group.map { runCatching { SenderType.valueOf(it.type) }.getOrDefault(SenderType.UNKNOWN) },
                 firstSeen = group.minOf { it.firstSeen },
-                lastSeen = group.maxOf { it.lastSeen }
+                lastSeen = group.maxOf { it.lastSeen },
+                hasStamp = brand in stampedBrands
             )
         }
         .sortedByDescending { it.firstSeen }
