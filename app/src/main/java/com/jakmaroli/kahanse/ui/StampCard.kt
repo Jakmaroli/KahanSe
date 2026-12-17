@@ -21,9 +21,9 @@ import com.jakmaroli.kahanse.ui.theme.Orange
 
 enum class StampStyle { Gave, NeverGiven, Unknown }
 
-fun styleFor(hasStamp: Boolean, type: SenderType) = when {
+fun styleForBrand(hasStamp: Boolean, types: List<SenderType>) = when {
     hasStamp -> StampStyle.Gave
-    type == SenderType.PROMOTIONAL -> StampStyle.NeverGiven
+    types.isNotEmpty() && types.all { it == SenderType.PROMOTIONAL } -> StampStyle.NeverGiven
     else -> StampStyle.Unknown
 }
 

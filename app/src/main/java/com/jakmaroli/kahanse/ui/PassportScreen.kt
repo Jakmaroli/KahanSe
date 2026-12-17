@@ -46,7 +46,9 @@ fun PassportScreen(modifier: Modifier = Modifier) {
     val companies = remember(all) {
         all.filter { it.brand != null }
             .groupBy { it.brand!! }
-            .map { (_, rows) -> rows.first() }
+            .map { (brand, rows) ->
+                Company(brand, rows.first().raw, rows.map { SenderType.valueOf(it.type) })
+            }
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -73,19 +75,18 @@ fun PassportScreen(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            items(companies, key = { it.brand!! }) { sender ->
+            items(companies, key = { it.brand }) { company ->
                 StampCard(
-                    brand = sender.brand!!,
-                    header = sender.raw,
-                    style = styleFor(
-                        hasStamp = false,
-                        type = SenderType.valueOf(sender.type)
-                    )
+                    brand = company.brand,
+                    header = company.latestHeader,
+                    style = styleForBrand(hasStamp = false, types = company.types)
                 )
             }
         }
     }
 }
+
+private data class Company(val brand: String, val latestHeader: String, val types: List<SenderType>)
 
 @Composable
 private fun LegendKey(label: String, color: Color, effect: PathEffect?) {
