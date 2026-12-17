@@ -33,6 +33,7 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.jakmaroli.kahanse.data.KahanSeDatabase
 import com.jakmaroli.kahanse.data.SmsReader
+import com.jakmaroli.kahanse.data.StampEntity
 import com.jakmaroli.kahanse.ui.FirstRunScreen
 import com.jakmaroli.kahanse.ui.KahanSeApp
 import com.jakmaroli.kahanse.ui.companiesFrom
@@ -44,7 +45,9 @@ import com.jakmaroli.kahanse.ui.theme.KahanSeTheme
 import com.jakmaroli.kahanse.ui.theme.Paper
 import com.jakmaroli.kahanse.ui.theme.PlexCond
 import com.jakmaroli.kahanse.ui.theme.PlexSans
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -79,12 +82,23 @@ fun SmsGate() {
 @Composable
 private fun Home() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    val dao = remember { KahanSeDatabase.get(context).senderDao() }
-    val rows by dao.observeAll().collectAsState(initial = emptyList())
-    val companies = remember(rows) { companiesFrom(rows) }
+    val db = remember { KahanSeDatabase.get(context) }
+    val rows by db.senderDao().observeAll().collectAsState(initial = emptyList())
+    val stampedBrands by db.stampDao().observeStampedBrands().collectAsState(initial = emptyList())
+    // A logged stamp (its brand) is the only thing that turns a company blue.
+    val companies = remember(rows, stampedBrands) { companiesFrom(rows, stampedBrands.toSet()) }
     var imported by remember { mutableStateOf(false) }
     var firstRunDone by remember { mutableStateOf(prefs.getBoolean(FIRST_RUN_DONE, false)) }
+
+    val logStamp: (String, String?) -> Unit = { place, brand ->
+        scope.launch(Dispatchers.IO) {
+            db.stampDao().insert(
+                StampEntity(place = place, brand = brand, givenAt = System.currentTimeMillis(), source = "tile")
+            )
+        }
+    }
 
     // Read the inbox once per launch; the passport updates from Room as rows land.
     LaunchedEffect(Unit) {
@@ -93,7 +107,7 @@ private fun Home() {
     }
 
     when {
-        firstRunDone -> KahanSeApp(companies)
+        firstRunDone -> KahanSeApp(companies, onLogStamp = logStamp)
         !imported -> Reading()
         else -> {
             val oldest = rows.minOfOrNull { it.firstSeen } ?: System.currentTimeMillis()
