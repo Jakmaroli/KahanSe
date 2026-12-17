@@ -16,9 +16,10 @@ object DemoData {
 
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
-    /** Plausible counters where a number gets handed over, paired onto real brands at seed time. */
+    /** One shop that reappears across several brands — the real pattern of a leaky counter. */
+    private const val LEAKY = "Reliance Trends, Mysuru"
+
     private val places = listOf(
-        "Reliance Trends, Mysuru",
         "Croma, Forum Mall",
         "a property site enquiry",
         "Apollo Pharmacy, Saraswathipuram",
@@ -29,24 +30,40 @@ object DemoData {
     )
 
     /**
-     * Stamps to seed: one per real never-given (or unknown) brand, dated 2–22 days before that
-     * brand's first ad so it lands inside the 30-day leak-guess window. Deterministic from the
-     * brand name, so re-seeding is stable.
+     * Seed a realistic mix so the leak guess has something to choose, not just confirm:
+     *  - some brands get 2–3 candidate stamps in the window, so "closest wins" visibly decides;
+     *  - some get none, so the honest "no guess" state shows in the walkthrough too;
+     *  - [LEAKY] recurs as the nearest candidate for several brands — one shop feeding many.
+     * Dated relative to each brand's first ad (which spans the real inbox), so dates land across
+     * November and December. Deterministic from the brand name, so re-seeding is stable.
      */
-    fun seedStamps(companies: List<Company>, max: Int = 6): List<StampEntity> =
-        companies.asSequence()
+    fun seedStamps(companies: List<Company>, max: Int = 10): List<StampEntity> {
+        val eligible = companies.asSequence()
             .filter { it.style == StampStyle.NeverGiven || it.style == StampStyle.Unknown }
             .sortedByDescending { it.firstSeen }
             .take(max)
-            .mapIndexed { i, c ->
-                val h = kotlin.math.abs(c.brand.hashCode())
-                val daysBefore = 2L + h % 21              // 2..22 days before the first ad
-                StampEntity(
-                    place = places[i % places.size],
-                    brand = c.brand,
-                    givenAt = c.firstSeen - daysBefore * DAY_MS,
-                    source = "demo"
-                )
-            }
             .toList()
+
+        val out = mutableListOf<StampEntity>()
+        eligible.forEachIndexed { i, c ->
+            val h = kotlin.math.abs(c.brand.hashCode())
+            fun stamp(place: String, daysBefore: Long) = StampEntity(
+                place = place,
+                brand = c.brand,
+                givenAt = c.firstSeen - daysBefore * DAY_MS,
+                source = "demo"
+            )
+            when (i % 3) {
+                0 -> Unit // no candidate: the honest "we can't say" state
+                1 -> out += stamp(LEAKY, 3L + h % 5)           // single clear source
+                else -> {                                      // 2–3 candidates, closest wins
+                    val nearIsLeaky = i % 2 == 0
+                    out += stamp(if (nearIsLeaky) LEAKY else places[h % places.size], 2L + h % 3)
+                    out += stamp(places[(h + 2) % places.size], 10L + h % 6)
+                    if (h % 2 == 0) out += stamp(places[(h + 4) % places.size], 18L + h % 7)
+                }
+            }
+        }
+        return out
+    }
 }
