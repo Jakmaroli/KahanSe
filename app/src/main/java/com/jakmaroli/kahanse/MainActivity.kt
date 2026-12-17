@@ -1,7 +1,6 @@
 package com.jakmaroli.kahanse
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,16 +14,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.jakmaroli.kahanse.data.SmsReader
+import com.jakmaroli.kahanse.ui.PassportScreen
 import com.jakmaroli.kahanse.ui.theme.KahanSeTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,11 +38,7 @@ class MainActivity : ComponentActivity() {
             KahanSeTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(Modifier.padding(innerPadding)) {
-                        SmsGate {
-                            lifecycleScope.launch(Dispatchers.IO) {
-                                SmsReader.readAndPersist(applicationContext)
-                            }
-                        }
+                        SmsGate()
                     }
                 }
             }
@@ -48,14 +48,16 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun SmsGate(onGranted: () -> Unit) {
+fun SmsGate() {
     val perm = rememberPermissionState(android.Manifest.permission.READ_SMS)
     if (perm.status.isGranted) {
+        val context = LocalContext.current
+        var ready by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            Log.e("KahanSe", "gate: granted branch, calling onGranted")
-            onGranted()
+            withContext(Dispatchers.IO) { SmsReader.readAndPersist(context.applicationContext) }
+            ready = true
         }
-        Text("Reading your inbox…")
+        if (ready) PassportScreen() else Text("Reading your inbox…", Modifier.padding(24.dp))
     } else {
         Column(Modifier.padding(24.dp)) {
             Text("KahanSe reads your SMS inbox on your phone to find which companies have your number. Nothing is uploaded.")
